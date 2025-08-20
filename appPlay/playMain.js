@@ -2,7 +2,7 @@ import * as banner from '../esModules/ephemeral-banner/index.js';
 import { NoteOnEvt } from '../esModules/midi-data/midiEvent.js';
 import * as sound from '../esModules/musical-sound/musicalSound.js';
 import * as pubSub from '../esModules/pub-sub/pubSub.js';
-import { charToNoteNum, loudChars, noteToPercussion } from './mapping.js';
+import { charToNoteNum, noteNumToVelocity, noteToPercussion } from './mapping.js';
 
 main();
 
@@ -26,6 +26,13 @@ function main() {
 
   let isConfigured = false;
   const pressedKeys = new Set();
+  const activeNotes = new Set();  // Track active note numbers
+
+  function updatePercussionDisplay() {
+    const sortedNotes = Array.from(activeNotes).sort((a, b) => a - b);
+    const names = sortedNotes.map(noteNum => noteToPercussion[noteNum]);
+    document.getElementById('percussion-name').textContent = names.join(' | ');
+  }
   
   window.addEventListener('keydown', evt => {
     // Special handling for Tab key
@@ -45,15 +52,15 @@ function main() {
           }]);
           isConfigured = true;
         }
+        const noteNum = charToNoteNum[key];
+        activeNotes.add(noteNum);
         musicalSound.execute(new NoteOnEvt({
-          noteNum: charToNoteNum[key],
-          velocity: 90,
+          noteNum: noteNum,
+          velocity: noteNumToVelocity[noteNum] || 90,
           channelNum: 0
         }));
+        updatePercussionDisplay();
       }
-      const noteNum = charToNoteNum[key];
-      const percussionName = noteToPercussion[noteNum] || 'Unknown';
-      document.getElementById('percussion-name').textContent = percussionName;
       return;
     }
 
@@ -63,6 +70,8 @@ function main() {
     }
     
     pressedKeys.add(key);
+    const noteNum = charToNoteNum[key];
+    activeNotes.add(noteNum);
 
     // Add visual feedback
     const keyElement = document.querySelector(`[data-key="${key}"]`);
@@ -79,14 +88,12 @@ function main() {
     }
 
     musicalSound.execute(new NoteOnEvt({
-      noteNum: charToNoteNum[key],
-      velocity: loudChars.includes(key) ? 25 : 90,
+      noteNum: noteNum,
+      velocity: noteNumToVelocity[noteNum] || 90,
       channelNum: 0
     }));
 
-    const noteNum = charToNoteNum[key];
-    const percussionName = noteToPercussion[noteNum] || 'Unknown';
-    document.getElementById('percussion-name').textContent = percussionName;
+    updatePercussionDisplay();
   });
 
   // Remove active class when key is released
@@ -95,20 +102,23 @@ function main() {
       evt.preventDefault();
       const key = 'Tab';
       pressedKeys.delete(key);
+      const noteNum = charToNoteNum[key];
+      activeNotes.delete(noteNum);
       const keyElement = document.querySelector(`[data-key="${key}"]`);
       if (keyElement) {
         keyElement.classList.remove('active');
       }
-      document.getElementById('percussion-name').textContent = '';
       return;
     }
 
     const key = evt.key.toLowerCase();
     pressedKeys.delete(key);
+    const noteNum = charToNoteNum[key];
+    activeNotes.delete(noteNum);
     const keyElement = document.querySelector(`[data-key="${key}"]`);
     if (keyElement) {
       keyElement.classList.remove('active');
     }
-    document.getElementById('percussion-name').textContent = '';
   });
 }
+
